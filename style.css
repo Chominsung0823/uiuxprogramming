@@ -54,6 +54,23 @@ header {
     padding-bottom: 32px;
 }
 
+.training-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 8px 18px;
+    border-radius: 10px;
+    color: #fff;
+    background-color: #176b2c;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.training-link:hover {
+    background-color: #0f5721;
+}
+
 section {
     margin-bottom: 56px;
 }
@@ -330,7 +347,7 @@ button:active {
 
 .event-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
     gap: 24px;
 }
 
@@ -897,6 +914,10 @@ body.dark .completed-settings {
     header {
         padding-top: 32px;
         padding-bottom: 24px;
+    }
+
+    .training-link {
+        width: 100%;
     }
 
     section {
