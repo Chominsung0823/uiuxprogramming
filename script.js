@@ -15,7 +15,8 @@ function updateMenuForViewport() {
 }
 
 function updateCurrentMenu() {
-    const currentHash = window.location.hash || "#about";
+    const hash = window.location.hash;
+    const currentHash = hash.startsWith("#exercise-") ? "#records" : hash || "#about";
     const currentLink = Array.from(primaryMenuLinks).find((link) => link.hash === currentHash)
         || primaryMenuLinks[0];
 
@@ -68,14 +69,21 @@ document.querySelectorAll(".faq-item .accordion-trigger").forEach((button) => {
 const recordsList = document.querySelector("#records-list");
 const recordsCount = document.querySelector("#records-count");
 const recordsMessage = document.querySelector("#records-message");
+const recordsEmpty = document.querySelector("#records-empty");
 const recordFilters = document.querySelectorAll(".record-filter");
+const practiceGuideByFocus = {
+    "바른 앉은 자세": "엉덩이를 의자 안쪽까지 넣고 양발을 바닥에 편안히 둡니다.",
+    "화면 높이와 시선": "화면 상단이 눈높이에 오도록 조정하고 목을 곧게 세웁니다.",
+    "목·어깨 스트레칭": "통증이 없는 범위에서 어깨를 천천히 돌리고 목 옆을 늘립니다.",
+    "자세 점검 습관": "한 시간에 한 번 자세를 점검할 알림을 정하고 바른 자세를 확인합니다."
+};
 const initialExerciseItems = [
     {
         id: "sitting-posture",
         title: "의자에 앉을 때 골반 위치 확인하기",
         category: "기본 자세",
         duration: "3분",
-        description: "엉덩이를 의자 안쪽까지 넣고 양발을 바닥에 편안히 둡니다.",
+        description: practiceGuideByFocus["바른 앉은 자세"],
         status: "ready"
     },
     {
@@ -83,7 +91,7 @@ const initialExerciseItems = [
         title: "화면 높이와 시선 맞추기",
         category: "책상 환경",
         duration: "5분",
-        description: "화면 상단이 눈높이에 오도록 조정하고 목을 곧게 세웁니다.",
+        description: practiceGuideByFocus["화면 높이와 시선"],
         status: "ready"
     },
     {
@@ -91,7 +99,7 @@ const initialExerciseItems = [
         title: "목과 어깨 가볍게 풀기",
         category: "스트레칭",
         duration: "3분",
-        description: "통증이 없는 범위에서 어깨를 천천히 돌리고 목 옆을 늘립니다.",
+        description: practiceGuideByFocus["목·어깨 스트레칭"],
         status: "ready"
     },
     {
@@ -99,7 +107,7 @@ const initialExerciseItems = [
         title: "1분 자세 점검 습관 만들기",
         category: "습관 만들기",
         duration: "1분",
-        description: "한 시간에 한 번 자세를 점검할 알림을 정하고 바른 자세를 확인합니다.",
+        description: practiceGuideByFocus["자세 점검 습관"],
         status: "ready"
     }
 ];
@@ -129,15 +137,19 @@ try {
     recordsMessage.classList.add("is-error");
 }
 
-function persistExerciseItems() {
+function persistExerciseItems(items) {
     try {
-        localStorage.setItem("postureExerciseItems", JSON.stringify(exerciseItems));
+        localStorage.setItem("postureExerciseItems", JSON.stringify(items));
+        exerciseItems = items;
         return true;
     } catch (error) {
-        recordsMessage.textContent = "변경 내용을 브라우저에 저장하지 못했습니다. 저장 공간을 확인해 주세요.";
-        recordsMessage.classList.add("is-error");
         return false;
     }
+}
+
+function setRecordsMessage(message, isError = false) {
+    recordsMessage.textContent = message;
+    recordsMessage.classList.toggle("is-error", isError);
 }
 
 function renderExerciseItems() {
@@ -147,18 +159,18 @@ function renderExerciseItems() {
     recordsList.replaceChildren();
     recordsCount.textContent = `${visibleItems.length}개의 연습 항목을 표시하고 있습니다.`;
 
-    if (visibleItems.length === 0) {
-        recordsMessage.textContent = exerciseItems.length === 0
+    recordsEmpty.hidden = visibleItems.length !== 0;
+    recordsEmpty.textContent = visibleItems.length ? "" : (
+        exerciseItems.length === 0
             ? "아직 등록된 연습 항목이 없습니다. 훈련 설정을 완료하면 이곳에 표시됩니다."
-            : "선택한 진행 상태의 항목이 없습니다. 다른 필터를 선택해 보세요.";
-        recordsMessage.classList.remove("is-error");
-        return;
-    }
+            : "선택한 진행 상태의 항목이 없습니다. 다른 필터를 선택해 보세요."
+    );
 
-    if (!recordsMessage.classList.contains("is-error")) recordsMessage.textContent = "";
     visibleItems.forEach((item, index) => {
         const listItem = document.createElement("li");
         listItem.className = "record-card";
+        listItem.id = `exercise-${item.id}`;
+        listItem.tabIndex = -1;
 
         const heading = document.createElement("h3");
         heading.textContent = item.title;
@@ -193,16 +205,23 @@ function renderExerciseItems() {
         statusButton.textContent = item.status === "complete" ? "연습 전으로 변경" : "연습 완료 표시";
         statusButton.addEventListener("click", () => {
             const nextStatus = item.status === "complete" ? "ready" : "complete";
-            exerciseItems = exerciseItems.map((record) => (
+            const updatedItems = exerciseItems.map((record) => (
                 record.id === item.id ? { ...record, status: nextStatus } : record
             ));
-            const saved = persistExerciseItems();
-            renderExerciseItems();
-            if (saved) {
-                recordsMessage.textContent = nextStatus === "complete"
-                    ? "연습 완료 상태를 저장했습니다."
-                    : "연습 전 상태를 저장했습니다.";
+            if (!persistExerciseItems(updatedItems)) {
+                setRecordsMessage("연습 상태를 저장하지 못했습니다. 저장 공간을 확인한 뒤 같은 버튼을 다시 눌러 주세요.", true);
+                return;
             }
+            renderExerciseItems();
+            const updatedCard = document.getElementById(listItem.id);
+            if (updatedCard && !detail.hidden) {
+                updatedCard.querySelector(".accordion-trigger").click();
+            }
+            const focusTarget = updatedCard?.querySelector(".record-status-button")
+                || document.querySelector(".record-filter.is-active");
+            focusTarget.focus();
+            const status = nextStatus === "complete" ? "연습 완료" : "연습 전";
+            setRecordsMessage(`‘${item.title}’의 상태를 ‘${status}’로 저장했습니다.`);
         });
 
         actions.append(detailButton, statusButton);
@@ -211,15 +230,20 @@ function renderExerciseItems() {
     });
 }
 
+function selectRecordFilter(status) {
+    activeRecordFilter = status;
+    recordFilters.forEach((button) => {
+        const isSelected = button.dataset.status === status;
+        button.classList.toggle("is-active", isSelected);
+        button.setAttribute("aria-pressed", String(isSelected));
+    });
+    renderExerciseItems();
+}
+
 recordFilters.forEach((filter) => {
     filter.addEventListener("click", () => {
-        activeRecordFilter = filter.dataset.status;
-        recordFilters.forEach((button) => {
-            const isSelected = button === filter;
-            button.classList.toggle("is-active", isSelected);
-            button.setAttribute("aria-pressed", String(isSelected));
-        });
-        renderExerciseItems();
+        setRecordsMessage("");
+        selectRecordFilter(filter.dataset.status);
     });
 });
 renderExerciseItems();
@@ -592,25 +616,19 @@ const restartButton = document.querySelector("#restart-button");
 const summaryTitle = document.querySelector("#summary-title");
 const summaryDuration = document.querySelector("#summary-duration");
 const summaryFocus = document.querySelector("#summary-focus");
-const completedSettingsButton = document.querySelector("#completed-settings-button");
-const completedSettings = document.querySelector("#completed-settings");
+const savedExerciseLink = document.querySelector("#saved-exercise-link");
 const completedTitle = document.querySelector("#completed-title");
 const completedDuration = document.querySelector("#completed-duration");
 const completedFocus = document.querySelector("#completed-focus");
 const draftMessage = document.querySelector("#draft-message");
 const trainingSaveError = document.querySelector("#training-save-error");
+const trainingCleanupError = document.querySelector("#training-cleanup-error");
 const durationValues = ["3", "5", "10"];
 const trainingDraftKey = "postureTrainingDraft";
 const focusValues = Array.from(trainingFocusOptions, (option) => option.value);
 const defaultFocus = "바른 앉은 자세";
 let activeStepIndex = 0;
 let restoringDraft = false;
-bindDisclosure(
-    completedSettingsButton,
-    completedSettings,
-    "완료한 설정 확인하기",
-    "설정 내용 숨기기"
-);
 
 const formData = {
     title: "",
@@ -627,6 +645,7 @@ function showStep(index, save = true) {
         if (isCurrent) item.setAttribute("aria-current", "step");
         else item.removeAttribute("aria-current");
     });
+    if (index < 3) trainingSaveError.textContent = "";
     if (save && index < 3) saveTrainingDraft();
     flowSteps[index].querySelector("h3").focus();
 }
@@ -729,7 +748,7 @@ function restoreTrainingDraft() {
     restoringDraft = true;
     titleInput.value = draft.title;
     durationRange.value = String(durationValues.indexOf(draft.duration));
-    durationValue.value = `${draft.duration}분`;
+    updateDurationLabel();
     trainingFocusOptions.forEach((option) => {
         option.checked = option.value === draft.focus;
     });
@@ -760,6 +779,7 @@ function revokeRecordingAgreement() {
     agreeCheck.checked = false;
     trainingFlow.hidden = true;
     handleAgreeChange();
+    agreeMessage.textContent = "영상 안내를 닫았습니다. 훈련 설정을 시작하려면 다시 동의해 주세요.";
     agreeCheck.focus();
 }
 
@@ -787,20 +807,23 @@ recordingConfirm.addEventListener("click", () => {
     trainingFlow.hidden = false;
     showStep(0);
     updateDraftMessage("작성 내용은 현재 탭에 임시 보관됩니다.", false);
-    trainingFlow.scrollIntoView({behavior: "smooth"});
     titleInput.focus();
 });
+
+function clearTitleError() {
+    titleError.textContent = "";
+    titleInput.removeAttribute("aria-invalid");
+}
 
 function validateTitle() {
     const value = titleInput.value.trim();
     if(!value) {
-        titleError.textContent = "훈련 제목을 입력해 주세요.";
-        titleInput.classList.add("has-error");
+        titleError.textContent = "훈련 제목을 입력한 뒤 ‘훈련 조건 선택하기’를 눌러 주세요.";
+        titleInput.setAttribute("aria-invalid", "true");
         titleInput.focus();
         return false;
     }
-    titleError.textContent = "";
-    titleInput.classList.remove("has-error");
+    clearTitleError();
     formData.title = value;
     return true;
 }
@@ -810,10 +833,19 @@ titleNext.addEventListener("click", () => {
     showStep(1);
 });
 
-titleInput.addEventListener("input", saveTrainingDraft);
+titleInput.addEventListener("input", () => {
+    if (titleInput.value.trim()) clearTitleError();
+    saveTrainingDraft();
+});
+
+function updateDurationLabel() {
+    const label = `${durationValues[durationRange.value]}분`;
+    durationValue.value = label;
+    durationRange.setAttribute("aria-valuetext", label);
+}
 
 durationRange.addEventListener("input", () => {
-    durationValue.value = durationValues[durationRange.value] + "분";
+    updateDurationLabel();
     saveTrainingDraft();
 });
 trainingFocusOptions.forEach((option) => {
@@ -831,50 +863,38 @@ optionNext.addEventListener("click", () => {
 });
 
 summaryPrev.addEventListener("click", () => showStep(1));
-function hideCompletedSettings() {
-    completedSettings.hidden = true;
-    completedSettingsButton.setAttribute("aria-expanded", "false");
-    completedSettingsButton.textContent = "완료한 설정 확인하기";
-}
 
 finishButton.addEventListener("click", () => {
-    completedTitle.textContent = formData.title;
-    completedDuration.textContent = formData.duration + "분";
-    completedFocus.textContent = formData.focus;
-    const previousItems = exerciseItems;
-    exerciseItems = [
-        ...exerciseItems,
-        {
-            id: `custom-${Date.now()}-${exerciseItems.length}`,
-            title: formData.title,
-            category: formData.focus,
-            duration: `${formData.duration}분`,
-            description: `${formData.focus}에 집중하는 맞춤 자세 연습입니다.`,
-            status: "complete"
-        }
-    ];
-    activeRecordFilter = "all";
-    recordFilters.forEach((filter) => {
-        const isSelected = filter.dataset.status === activeRecordFilter;
-        filter.classList.toggle("is-active", isSelected);
-        filter.setAttribute("aria-pressed", String(isSelected));
-    });
-    const saved = persistExerciseItems();
-    renderExerciseItems();
-    if (!saved) {
-        exerciseItems = previousItems;
-        renderExerciseItems();
-        trainingSaveError.textContent = "훈련 설정을 저장하지 못했습니다. 임시 내용은 유지되었으니 저장 공간을 확인한 뒤 다시 시도해 주세요.";
+    const item = {
+        id: `custom-${Date.now()}-${exerciseItems.length}`,
+        title: formData.title,
+        category: formData.focus,
+        duration: `${formData.duration}분`,
+        description: practiceGuideByFocus[formData.focus],
+        status: "ready"
+    };
+    if (!persistExerciseItems([item, ...exerciseItems])) {
+        trainingSaveError.textContent = "훈련 설정을 저장하지 못했습니다. 입력 내용은 화면에 남아 있습니다. 브라우저 저장 공간을 확인한 뒤 ‘훈련 설정 저장하기’를 다시 눌러 주세요.";
+        trainingSaveError.focus();
         return;
     }
-    recordsMessage.textContent = "완료한 맞춤 훈련을 연습 목록에 저장했습니다.";
-    trainingSaveError.textContent = "";
-    const draftRemoved = clearTrainingDraft();
-    if (!draftRemoved) {
-        trainingSaveError.textContent = "훈련 설정은 저장했지만 임시 내용 삭제에 실패했습니다. 다시 설정하기를 눌러 삭제를 재시도해 주세요.";
-    }
-    hideCompletedSettings();
+
+    completedTitle.textContent = item.title;
+    completedDuration.textContent = item.duration;
+    completedFocus.textContent = item.category;
+    savedExerciseLink.hash = `exercise-${item.id}`;
+    selectRecordFilter(activeRecordFilter);
+    trainingCleanupError.textContent = clearTrainingDraft() ? ""
+        : "훈련은 저장했습니다. 임시 내용이 남아 있으니 ‘새 훈련 설정하기’를 눌러 삭제를 다시 시도해 주세요.";
     showStep(3);
+});
+
+savedExerciseLink.addEventListener("click", () => {
+    setRecordsMessage("");
+    selectRecordFilter("all");
+    const card = document.getElementById(savedExerciseLink.hash.slice(1));
+    card.querySelector(".accordion-trigger").click();
+    card.focus();
 });
 
 restartButton.addEventListener("click", () => {
@@ -883,18 +903,15 @@ restartButton.addEventListener("click", () => {
     formData.duration = "5";
     formData.focus = defaultFocus;
     titleInput.value = "";
-    titleError.textContent = "";
-    titleInput.classList.remove("has-error");
+    clearTitleError();
     durationRange.value = "1";
-    durationValue.value = "5분";
+    updateDurationLabel();
     trainingFocusOptions.forEach((option) => {
         option.checked = option.value === formData.focus;
     });
     summaryTitle.textContent = "";
     summaryDuration.textContent = "";
     summaryFocus.textContent = "";
-    trainingSaveError.textContent = "";
-    hideCompletedSettings();
     restoringDraft = true;
     showStep(0);
     restoringDraft = false;

@@ -467,7 +467,7 @@ body.dark .records-message.is-error {
 }
 
 body.dark .form-field [aria-invalid="true"],
-body.dark .training-flow #training-title.has-error {
+body.dark .training-flow #training-title[aria-invalid="true"] {
     border-color: #ff9a8b;
 }
 
@@ -709,9 +709,12 @@ body.dark .training-flow .progress-item.is-active {
     font-weight: 700;
 }
 
-#training-save-error:empty {display: none;}
-.training-flow #training-title.has-error {border-color: #d32f2f;}
+.training-flow .error-message:empty {display: none;}
+.training-flow #training-title {width: 100%; max-width: 36rem; margin-bottom: 12px;}
+.training-flow #training-title[aria-invalid="true"] {border: 2px solid #d32f2f;}
 .training-flow #duration-range {width: 100%; accent-color: #009708;}
+.training-flow fieldset {min-width: 0; margin: 12px 0 0;}
+.training-flow fieldset label {display: block; padding: 6px 0;}
 .training-flow input[type="checkbox"],
 .training-flow input[type="radio"] {
     flex: 0 0 auto;
@@ -725,6 +728,12 @@ body.dark .training-flow .progress-item.is-active {
     gap: 16px;
     padding: 12px 0;
     border-bottom: 1px solid #deddea;
+}
+
+.training-flow .summary-list strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: right;
 }
 
 .completed-settings {
@@ -803,7 +812,7 @@ body.dark .training-flow .progress-item.is-active {
 
 .records-list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
     gap: 16px;
     list-style: none;
     margin: 0;
@@ -818,11 +827,26 @@ body.dark .training-flow .progress-item.is-active {
     border: 1px solid #deddea;
     border-radius: 12px;
     background-color: #ffffff;
+    scroll-margin-top: 16px;
+}
+
+.record-card:focus,
+.training-flow .step h3:focus,
+#training-save-error:focus {
+    outline: 3px solid #154f9c;
+    outline-offset: 3px;
+}
+
+body.dark .record-card:focus,
+body.dark .training-flow .step h3:focus,
+body.dark #training-save-error:focus {
+    outline-color: #ffd166;
 }
 
 .record-card h3 {
     margin-top: 0;
     min-height: 2lh;
+    overflow-wrap: anywhere;
 }
 
 .record-metadata {
@@ -886,12 +910,9 @@ body.dark .training-flow .progress-item.is-active {
     color: #ffffff;
 }
 
-.completed-settings:not([hidden]) + #restart-button {
-    margin-top: 12px;
-}
-
 .training-flow .step-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 12px;
     margin-top: 20px;
 }
@@ -1001,9 +1022,9 @@ body.dark .completed-settings {
     }
 
     .training-flow {padding: 20px;}
-    #recording-dialog .dialog-actions {flex-direction: column-reverse;}
+    #recording-dialog .dialog-actions {flex-direction: column;}
     #recording-dialog .dialog-actions button {width: 100%;}
-    .training-flow .step-actions {flex-direction: column-reverse;}
+    .training-flow .step-actions {flex-direction: column;}
     .training-flow .step-actions button {width: 100%;}
     .completed-settings dl > div {flex-wrap: wrap;}
     .completed-settings dd {max-width: 100%; text-align: left;}
